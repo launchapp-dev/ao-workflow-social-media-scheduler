@@ -1,0 +1,10 @@
+schedules:
+  - id: weekly-analytics
+    cron: "0 7 * * 1"
+    workflow_ref: weekly-analytics
+    enabled: true
+
+  - id: weekly-content
+    cron: "0 9 * * 1"
+    workflow_ref: weekly-content
+    enabled: true

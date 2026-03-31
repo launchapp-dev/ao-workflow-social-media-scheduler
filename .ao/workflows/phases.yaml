@@ -1,0 +1,508 @@
+phases:
+
+  # ── weekly-content workflow phases ─────────────────────────────────────────
+
+  load-brand-config:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/load-config.sh"]
+      cwd_mode: project_root
+      timeout_secs: 30
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  research-trends:
+    mode: agent
+    agent: strategist
+    directive: |
+      Research trending topics and industry news to inform this week's content calendar.
+
+      Steps:
+      1. Read data/active-week/config.json for brand context (industry, topics, competitors).
+      2. Use the Playwright MCP to scrape trending topics:
+         - Navigate to https://twitter.com/explore/tabs/trending and capture top 20 trends.
+         - For each competitor handle listed in config.json, visit their Twitter/LinkedIn profile
+           and note their 3 most recent posts (topic, format, engagement signals).
+      3. Use the fetch MCP to pull 2-3 industry RSS feeds relevant to the brand's vertical.
+         Focus on articles published in the last 7 days.
+      4. Cross-reference trends with the brand's topic pillars from config.json to identify
+         which trends are relevant and which to ignore.
+      5. Identify the top 10 trending topics/stories ranked by relevance to the brand's audience.
+      6. Save results to data/active-week/trends.json with this structure:
+         {
+           "retrieved_at": "<ISO timestamp>",
+           "trending_topics": [{"rank": 1, "topic": "...", "relevance": "high|medium|low", "tie_in": "..."}],
+           "industry_news": [{"headline": "...", "source": "...", "url": "...", "summary": "..."}],
+           "competitor_highlights": [{"handle": "...", "platform": "...", "posts": [...]}]
+         }
+
+      Output contract:
+      - trending_topics: array with 10 items
+      - industry_news: array with at least 3 items
+      - competitor_highlights: array with entries for each configured competitor
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - trending_topics
+        - industry_news
+        - competitor_highlights
+
+  plan-calendar:
+    mode: agent
+    agent: strategist
+    directive: |
+      Create the 7-day content calendar for the upcoming week.
+
+      Steps:
+      1. Read data/active-week/config.json (brand config, content mix targets, platforms).
+      2. Read data/active-week/trends.json (trending topics and industry news from research phase).
+      3. Check data/history/ for the most recent analytics file — if present, read performance
+         insights to inform which content types and topics drove the best engagement last week.
+      4. Use sequential-thinking MCP to reason through the content strategy:
+         - How to distribute posts across the week for consistent presence.
+         - Which trending topics align with the brand's pillars.
+         - How to achieve the target content mix ratios (educational 30%, promotional 20%,
+           engagement 25%, curated 15%, behind-scenes 10%).
+         - Which days to anchor with high-value content (thought leadership, product updates).
+      5. Generate the content calendar as data/active-week/calendar.json with this structure:
+         {
+           "week_start": "YYYY-MM-DD",
+           "total_posts": <number>,
+           "posts_per_platform": {"twitter": N, "linkedin": N, "instagram": N},
+           "content_mix_breakdown": {"educational": 0.30, ...},
+           "days": [
+             {
+               "date": "YYYY-MM-DD",
+               "day_theme": "...",
+               "posts": [
+                 {
+                   "id": "mon-tw-1",
+                   "platform": "twitter",
+                   "content_type": "educational|promotional|engagement|curated|behind_scenes",
+                   "topic_pillar": "...",
+                   "key_message": "...",
+                   "target_audience": "...",
+                   "trending_tie_in": "...",
+                   "hashtag_group": "..."
+                 }
+               ]
+             }
+           ]
+         }
+
+      Output contract:
+      - total_posts: number between 21 and 42
+      - posts_per_platform: object with twitter, linkedin, instagram keys
+      - content_mix_breakdown: object matching configured ratios (within ±5%)
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - total_posts
+        - posts_per_platform
+        - content_mix_breakdown
+
+  draft-posts:
+    mode: agent
+    agent: copywriter
+    directive: |
+      Draft platform-optimized post copy for every slot in the content calendar.
+
+      Steps:
+      1. Read data/active-week/calendar.json for the complete list of post slots.
+      2. Read data/active-week/config.json for brand voice, tone, values, and language to avoid.
+      3. Read config/platforms.yaml for per-platform constraints (char limits, hashtag rules).
+      4. For each post slot in the calendar, draft copy following platform rules:
+
+         TWITTER/X:
+         - Max 280 chars (count carefully).
+         - Conversational and punchy — no corporate speak.
+         - 2-3 hashtags max. Place at end or naturally in text.
+         - For educational/long-form: format as a thread (tweet 1 of N... pattern).
+         - Include a clear CTA (reply, retweet, link, poll).
+
+         LINKEDIN:
+         - Hook in first 150 chars (before "see more" cut-off) — make it compelling.
+         - Body: 800-1300 chars. Use short paragraphs with white space.
+         - Professional but conversational — share insight or a story.
+         - 3-5 hashtags at the end.
+         - CTA: ask a question, invite comments, or link to resource.
+
+         INSTAGRAM:
+         - Opening line must grab attention (no "we're excited to announce...").
+         - Use line breaks and spacing for readability.
+         - Caption max 2200 chars but aim for 150-300 for feed posts.
+         - 10-15 hashtags (mix of niche and broad). Place after main caption or in first comment.
+         - 1-3 relevant emojis per 100 words — matching brand personality.
+
+      5. Save each drafted post to data/active-week/drafts/{post-id}.json:
+         {
+           "id": "mon-tw-1",
+           "platform": "twitter",
+           "content_type": "educational",
+           "copy": "...",
+           "hashtags": ["#DevProductivity", "#CodingTips"],
+           "cta": "...",
+           "char_count": 247,
+           "thread": null,
+           "notes_for_visual_team": "..."
+         }
+
+      Output contract:
+      - posts_drafted: total count matching calendar
+      - by_platform: {twitter: N, linkedin: N, instagram: N}
+      - avg_char_count_per_platform: {twitter: N, linkedin: N, instagram: N}
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - posts_drafted
+        - by_platform
+        - avg_char_count_per_platform
+
+  create-visuals:
+    mode: agent
+    agent: visual-director
+    directive: |
+      Create visual specs and image prompts for every drafted post.
+
+      Steps:
+      1. Read all files from data/active-week/drafts/ using the filesystem MCP.
+      2. Read data/active-week/config.json for brand colors, style guide, and platform preferences.
+      3. Read config/platforms.yaml for image dimensions per platform.
+      4. For each draft post, determine visual direction:
+
+         INSTAGRAM (always needs visual):
+         - Write a detailed image generation prompt in DALL-E/Midjourney format:
+           "A [style] photo/illustration of [subject], [composition], [lighting], [color palette],
+           [mood], [technical details]. Brand colors: [hex]. Style: [brand aesthetic]."
+         - Specify crop: 1080x1080 for feed, 1080x1920 for stories.
+         - Write alt text (describe what's in the image, 125 chars max).
+
+         LINKEDIN (visual when it adds value):
+         - For thought-leadership: stock photo keywords (5-10 terms).
+         - For data/stats posts: infographic outline (title, 3-5 data points, layout suggestion).
+         - For carousel: slide-by-slide content outline (max 10 slides).
+         - Dimensions: 1200x627 for single image.
+
+         TWITTER (selective — only when visual significantly adds value):
+         - For data/stats: chart or quote card spec.
+         - Skip visual for pure text/thread content.
+         - If included, dimensions: 1200x675.
+
+      5. Save each visual spec to data/active-week/visuals/{post-id}.json:
+         {
+           "post_id": "mon-tw-1",
+           "visual_type": "image_prompt|stock_keywords|carousel|quote_card|none",
+           "prompt_or_direction": "...",
+           "alt_text": "...",
+           "dimensions": "1200x675",
+           "design_notes": "...",
+           "brand_colors_used": ["#2563EB", "#F8FAFC"]
+         }
+
+      Output contract:
+      - visuals_created: total count
+      - by_type: {image_prompt: N, stock_keywords: N, carousel: N, quote_card: N, none: N}
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - visuals_created
+        - by_type
+
+  review-content:
+    mode: agent
+    agent: analyst
+    directive: |
+      Review all drafted posts for brand voice, quality, and platform compliance.
+      Render a verdict for the entire batch.
+
+      Steps:
+      1. Read data/active-week/config.json (brand voice, values, language to avoid).
+      2. Read ALL files from data/active-week/drafts/ and data/active-week/visuals/.
+      3. Read data/active-week/calendar.json to check content mix compliance.
+      4. Review each post against these criteria:
+         - Brand voice: tone matches (professional yet approachable), no jargon without explanation,
+           no aggressive sales language, no controversial topics.
+         - Platform compliance: char limits respected, hashtag counts within limits, formatting correct.
+         - Content mix: overall batch matches target ratios (within ±5%).
+         - Quality: clear message, compelling CTA, correct grammar/spelling.
+         - Compliance: no misleading claims, no copyrighted content reproduced verbatim.
+      5. Score the overall batch 0-100 on brand alignment.
+      6. List specific issues found (post_id, issue_type, description, severity: critical|moderate|minor).
+      7. Provide revision notes if verdict is revise (be specific — which posts, what to fix).
+
+      Decision contract:
+      - verdict: "approve" if brand_voice_score >= 75 AND no critical issues
+      - verdict: "revise" if score 50-74 OR any moderate issues (provide specific revision_notes)
+      - verdict: "kill" if score < 50 OR multiple critical issues (fundamental strategy problem)
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+        - brand_voice_score
+        - issues
+
+  schedule-posts:
+    mode: agent
+    agent: scheduler
+    directive: |
+      Assign optimal posting timestamps to all approved posts.
+
+      Steps:
+      1. Read data/active-week/drafts/ to get all posts that passed review.
+      2. Read config/platforms.yaml for platform-specific peak times and minimum gap requirements.
+      3. Read data/active-week/config.json for timezone configuration.
+      4. Check data/history/ for the most recent analytics — if available, extract which time
+         slots have historically driven the highest engagement rates per platform.
+      5. For each post, assign an optimal posting time:
+         - Prefer historically high-performing slots over generic best-practice times.
+         - Enforce minimum gaps: Twitter ≥2h, LinkedIn ≥4h, Instagram ≥3h.
+         - Spread posts across the week to avoid clustering.
+         - No posts before 7am or after 9pm in the configured timezone.
+         - Convert all times to UTC ISO 8601 for the output.
+      6. Save the complete schedule to data/active-week/schedule.json:
+         {
+           "generated_at": "<ISO timestamp>",
+           "timezone": "America/New_York",
+           "posts_scheduled": N,
+           "schedule_by_day": [
+             {
+               "date": "YYYY-MM-DD",
+               "posts": [
+                 {
+                   "post_id": "mon-tw-1",
+                   "platform": "twitter",
+                   "scheduled_at": "2026-04-07T13:00:00Z",
+                   "local_time": "9:00 AM EDT",
+                   "reasoning": "Historical peak: Monday 9am drives 23% above avg engagement",
+                   "confidence_score": 0.87
+                 }
+               ]
+             }
+           ],
+           "earliest_post": "<ISO timestamp>",
+           "latest_post": "<ISO timestamp>"
+         }
+
+      Output contract:
+      - posts_scheduled: number matching total approved posts
+      - schedule_by_day: array with 7 entries (one per day)
+      - earliest_post: ISO timestamp
+      - latest_post: ISO timestamp
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - posts_scheduled
+        - schedule_by_day
+        - earliest_post
+        - latest_post
+
+  generate-content-pack:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/generate-content-pack.sh"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    capabilities:
+      mutates_state: true
+      writes_files: true
+      requires_commit: true
+
+  # ── weekly-analytics workflow phases ────────────────────────────────────────
+
+  collect-metrics:
+    mode: agent
+    agent: analyst
+    directive: |
+      Collect engagement metrics for last week's published posts.
+
+      Steps:
+      1. Determine last week's date range. Check data/history/ for the most recent week
+         directory. Read its schedule.json to get the list of posts and their scheduled times.
+      2. For each post that was scheduled to publish:
+         - Use Playwright MCP to navigate to the platform profile and find the post.
+         - Capture available public metrics: likes, comments, shares/retweets, impressions
+           (if visible), saves/bookmarks.
+         - Note: some metrics may not be publicly visible — capture what's available.
+      3. Cross-reference against posts where no engagement data can be found (private or removed).
+      4. Save raw metrics to data/analytics/week-{YYYY-MM-DD}-raw.json:
+         {
+           "week": "YYYY-MM-DD",
+           "collected_at": "<ISO timestamp>",
+           "posts_tracked": N,
+           "platforms_checked": ["twitter", "linkedin", "instagram"],
+           "posts": [
+             {
+               "post_id": "mon-tw-1",
+               "platform": "twitter",
+               "published_at": "<ISO timestamp>",
+               "metrics": {"likes": 42, "comments": 7, "shares": 12, "impressions": null},
+               "data_quality": "complete|partial|unavailable"
+             }
+           ]
+         }
+
+      Output contract:
+      - posts_tracked: number
+      - metrics_collected: number of posts with at least partial data
+      - platforms_checked: array of platform names
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - posts_tracked
+        - metrics_collected
+        - platforms_checked
+
+  analyze-performance:
+    mode: agent
+    agent: analyst
+    directive: |
+      Analyze last week's content performance and extract strategic insights.
+
+      Steps:
+      1. Read the most recent data/analytics/week-*-raw.json file.
+      2. Read the corresponding week's calendar from data/history/{date}/calendar.json.
+      3. Use sequential-thinking MCP to structure the analysis:
+         Step 1: Calculate per-post engagement rate (total engagements / impressions if available,
+                 else use absolute engagement count as proxy).
+         Step 2: Rank posts from best to worst performing. For top 5 and bottom 5, analyze why
+                 (content type, posting time, topic, copy length, hashtag usage).
+         Step 3: Aggregate by content type — which types (educational/promotional/engagement/
+                 curated/behind-scenes) drove the best average engagement?
+         Step 4: Aggregate by posting time slot — are there time windows that consistently
+                 outperform platform averages?
+         Step 5: Correlate trending topic tie-ins — did posts referencing trends outperform
+                 evergreen posts?
+         Step 6: Week-over-week comparison if prior week analytics exist.
+         Step 7: Generate 3-5 specific, actionable recommendations for next week's strategy.
+      4. Save analysis to data/analytics/week-{YYYY-MM-DD}-analysis.json with the structured
+         insights, metrics summaries, and recommendations.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  generate-analytics-report:
+    mode: agent
+    agent: analyst
+    directive: |
+      Compile the performance analysis into an executive-level weekly report.
+
+      Steps:
+      1. Read the most recent data/analytics/week-*-analysis.json.
+      2. Read the corresponding raw metrics file.
+      3. Write output/reports/analytics-{YYYY-MM-DD}.md with this structure:
+
+         # Weekly Social Media Performance — Week of {date}
+
+         ## Executive Summary
+         - Total posts published: N
+         - Total engagements: N
+         - Avg engagement rate: N%
+         - Top performing post: "{copy snippet}" (platform, N engagements)
+         - Week-over-week: [↑/↓ N% vs prior week]
+
+         ## Platform Breakdown
+         (table: platform | posts | total engagement | avg per post | trend vs last week)
+
+         ## Content Type Performance
+         (table: type | posts | avg engagement | top performer)
+
+         ## Best Posting Times
+         (table: platform | best time slot | avg engagement | recommendation)
+
+         ## Top 3 Posts This Week
+         (for each: copy snippet, platform, metrics, what worked)
+
+         ## Bottom 3 Posts This Week
+         (for each: copy snippet, platform, metrics, what to improve)
+
+         ## Strategic Recommendations for Next Week
+         (numbered list of 3-5 specific, actionable changes)
+
+         ## Raw Metrics Table
+         (full table: post_id | platform | date | content_type | engagements | notes)
+
+      4. Format all numbers clearly. Use markdown tables. Keep the executive summary under 10 lines.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+      requires_commit: true
+
+  # ── single-post workflow phases ──────────────────────────────────────────────
+
+  draft-single:
+    mode: agent
+    agent: copywriter
+    directive: |
+      Draft a single post for the specified platform based on the task description.
+
+      Steps:
+      1. Read the task description carefully — it specifies: topic, platform, urgency level,
+         and any specific messaging requirements.
+      2. Read config/brand-config.yaml for brand voice and platform constraints.
+      3. Read config/platforms.yaml for the target platform's char limits and best practices.
+      4. Draft the post copy following platform rules (same rules as the draft-posts phase).
+      5. If the topic involves a product announcement, read config/topics.yaml for the
+         correct hashtag group to use.
+      6. Also draft a brief visual direction note (image type, keywords, or "text-only").
+      7. Determine a recommended posting time based on config/platforms.yaml best_times.
+      8. Save to output/quick-posts/{timestamp}-{platform}.json:
+         {
+           "created_at": "<ISO timestamp>",
+           "platform": "twitter|linkedin|instagram",
+           "topic": "...",
+           "urgency": "immediate|today|this-week",
+           "copy": "...",
+           "hashtags": [...],
+           "cta": "...",
+           "char_count": N,
+           "visual_direction": "...",
+           "recommended_post_time": "..."
+         }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  review-single:
+    mode: agent
+    agent: analyst
+    directive: |
+      Quick review of a single drafted post for brand voice and compliance.
+
+      Steps:
+      1. Read the most recent file from output/quick-posts/ (highest timestamp).
+      2. Read config/brand-config.yaml for brand voice, values, and language to avoid.
+      3. Check the post against:
+         - Brand voice alignment (tone, vocabulary, values).
+         - Platform constraint compliance (char limit, hashtag count).
+         - No compliance risks (no misleading claims, copyrighted content).
+         - CTA is clear and appropriate for the content type.
+      4. Score brand voice alignment 0-100.
+      5. If revising: provide specific, actionable revision notes (exactly what to change and why).
+
+      Decision contract:
+      - verdict: "approve" if brand_voice_score >= 70 AND no compliance issues
+      - verdict: "revise" if score < 70 OR compliance issues found
+    capabilities:
+      mutates_state: false
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+        - brand_voice_score

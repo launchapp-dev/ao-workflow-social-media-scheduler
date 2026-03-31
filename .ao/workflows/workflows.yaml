@@ -1,0 +1,55 @@
+default_workflow_ref: weekly-content
+
+workflows:
+
+  - id: weekly-content
+    name: "Weekly Content Pipeline"
+    description: "Full weekly content generation cycle: research trends, plan calendar, draft posts, create visuals, review, schedule, and package"
+    phases:
+      - load-brand-config
+      - research-trends
+      - plan-calendar
+      - draft-posts
+      - create-visuals
+      - review-content:
+          on_verdict:
+            revise:
+              target: draft-posts
+            kill:
+              target: load-brand-config
+          max_rework_attempts: 2
+      - schedule-posts
+      - generate-content-pack
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: weekly-analytics
+    name: "Weekly Analytics Review"
+    description: "Scrape engagement metrics, analyze performance, and generate a weekly report with strategic recommendations"
+    phases:
+      - collect-metrics
+      - analyze-performance
+      - generate-analytics-report
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: single-post
+    name: "Quick Single Post"
+    description: "On-demand single-post creation for time-sensitive content — draft and review in two phases"
+    phases:
+      - draft-single
+      - review-single:
+          on_verdict:
+            revise:
+              target: draft-single
+          max_rework_attempts: 1

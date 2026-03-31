@@ -1,0 +1,46 @@
+pillars:
+  - name: "Developer Productivity"
+    hashtags: ["#DevProductivity", "#DeveloperTools", "#CodingTips"]
+    keywords: ["automation", "CI/CD", "workflow", "efficiency", "dx"]
+
+  - name: "Product Updates"
+    hashtags: ["#TechForge", "#ProductUpdate", "#NewFeature"]
+    keywords: ["release", "feature", "improvement", "roadmap", "changelog"]
+
+  - name: "Industry Trends"
+    hashtags: ["#TechTrends", "#SaaS", "#B2B"]
+    keywords: ["AI", "cloud", "DevOps", "open-source", "platform engineering"]
+
+  - name: "Team & Culture"
+    hashtags: ["#TechCulture", "#TeamWork", "#StartupLife"]
+    keywords: ["team", "hiring", "culture", "remote", "async"]
+
+  - name: "Customer Stories"
+    hashtags: ["#CustomerSuccess", "#CaseStudy", "#TechForge"]
+    keywords: ["results", "impact", "ROI", "adoption", "integration"]
+
+seasonal:
+  - month: 1
+    themes: ["New Year goals", "Annual planning", "Tech predictions"]
+  - month: 2
+    themes: ["Developer love — Valentine's for coders", "Q1 roadmap reveals"]
+  - month: 3
+    themes: ["Developer conferences", "Q1 wrap-up"]
+  - month: 4
+    themes: ["Spring cleaning your codebase", "Q2 kickoff"]
+  - month: 5
+    themes: ["Open source contributions", "Hiring season"]
+  - month: 6
+    themes: ["Mid-year review", "Summer hackathons"]
+  - month: 7
+    themes: ["Developer summer projects", "Remote work tips"]
+  - month: 8
+    themes: ["Back to school DevOps", "Conference season preview"]
+  - month: 9
+    themes: ["Back to school", "Fall conference season", "Q3 wrap-up"]
+  - month: 10
+    themes: ["Hacktoberfest", "Q4 planning", "Productivity month"]
+  - month: 11
+    themes: ["Thankful for open source", "Year-end retrospectives", "Black Friday deals"]
+  - month: 12
+    themes: ["Year in review", "Holiday content", "2027 predictions"]

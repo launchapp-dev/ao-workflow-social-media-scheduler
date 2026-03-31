@@ -1,0 +1,55 @@
+brand:
+  name: "TechForge Solutions"
+  industry: "B2B SaaS"
+  tagline: "Build faster, ship smarter"
+
+voice:
+  tone: "professional yet approachable"
+  values:
+    - innovation
+    - developer-first
+    - transparency
+  personality: "Knowledgeable friend who happens to be a tech expert"
+  avoid:
+    - jargon without explanation
+    - aggressive sales language
+    - controversial political topics
+    - superlatives without evidence (best, greatest, only)
+    - passive voice
+
+platforms:
+  twitter:
+    handle: "@techforge"
+    posts_per_day: 3
+    content_types: [tips, threads, engagement, news]
+  linkedin:
+    page: "techforge-solutions"
+    posts_per_day: 2
+    content_types: [thought-leadership, case-studies, culture, news]
+  instagram:
+    handle: "@techforge"
+    posts_per_day: 1
+    content_types: [behind-scenes, infographics, quotes, product]
+
+content_mix:
+  educational: 0.30
+  promotional: 0.20
+  engagement: 0.25
+  curated: 0.15
+  behind_scenes: 0.10
+
+competitors:
+  - handle: "@competitor_a"
+    platform: twitter
+  - handle: "@competitor_b"
+    platform: linkedin
+  - page: "competitor-c"
+    platform: instagram
+
+timezone: "America/New_York"
+
+brand_colors:
+  primary: "#2563EB"
+  secondary: "#F8FAFC"
+  accent: "#7C3AED"
+  text: "#1E293B"
